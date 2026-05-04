@@ -1,0 +1,8 @@
+struct ResidueInfo {
+    int amino_type;
+    bool is_chain_begin, is_chain_end;
+    bool has_H, has_HA;
+    int count;
+    int ca_idx, n_idx, c_idx, o_idx;
+    int linker_n, linker_ca1, linker_ca2;
+};
