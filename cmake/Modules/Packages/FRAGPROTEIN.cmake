@@ -1,6 +1,6 @@
 # cmake/Modules/Packages/FRAGPROTEIN.cmake
 
-message(STATUS "Loading FragMLP package configuration...")
+message(STATUS "Loading FragProtein package configuration...")
 
 find_package(CUDAToolkit REQUIRED)
 find_package(Torch REQUIRED)

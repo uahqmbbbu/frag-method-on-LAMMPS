@@ -9,6 +9,7 @@
 #include <string>
 #include <vector>
 
+namespace FixFragProteinStruc {
 constexpr double CHLength = 1.09;
 constexpr double NHLength = 1.01;
 constexpr double OHLength = 0.96;
@@ -19,6 +20,7 @@ constexpr int MODEL_TYPE_N = 2;
 constexpr int MODEL_TYPE_O = 3;
 constexpr int MODEL_TYPE_S = 4;
 constexpr int MODEL_TYPE_UNKNOWN = -1;
+}    // namespace FixFragProteinStruc
 
 // 维护所有的氨基酸名称
 #define AMINO_LIST(V) \
@@ -88,13 +90,13 @@ const int MAX_TYPE_ATOM = *std::max_element(FIXED_ATOM_COUNTS.begin(), FIXED_ATO
 
 constexpr int MAX_RES_ATOMS = 40;
 
-struct alignas(64) LocalResidueInfo {
+struct alignas(64) LocalAminoInfo {
   int amino_type = 0;
-  int count = 0;
   bool is_chain_begin = false;
   bool is_chain_end = false;
   bool has_H = false;
   bool has_HA = false;
+  int count = 0;
   int ca_idx = -1;
   int n_idx = -1;
   int c_idx = -1;
@@ -105,14 +107,14 @@ struct alignas(64) LocalResidueInfo {
   int atoms[MAX_RES_ATOMS];
   LAMMPS_NS::tagint atom_tags[MAX_RES_ATOMS];
 
-  LocalResidueInfo()
+  LocalAminoInfo()
   {
     std::fill(atoms, atoms + MAX_RES_ATOMS, -1);
     std::fill(atom_tags, atom_tags + MAX_RES_ATOMS, 0);
   }
 };
 
-struct ResidueInfo {
+struct AminoInfo {
   int amino_type;
   bool is_chain_begin, is_chain_end;
   bool has_H, has_HA;

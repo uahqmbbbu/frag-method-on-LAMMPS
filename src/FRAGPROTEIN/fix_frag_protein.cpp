@@ -11,7 +11,7 @@
    See the README file in the top-level LAMMPS directory.
 ------------------------------------------------------------------------- */
 
-#include "fix_fragmlp.h"
+#include "fix_frag_protein.h"
 
 #include "domain.h"
 
@@ -22,22 +22,22 @@
 
 using namespace LAMMPS_NS;
 
-void FixFragMLP::setup(int vflag)
+void FixFragProtein::setup(int vflag)
 {
   post_force(vflag);
 }
 
-void FixFragMLP::min_setup(int vflag)
+void FixFragProtein::min_setup(int vflag)
 {
   setup(vflag);
 }
 
-void FixFragMLP::min_post_force(int vflag)
+void FixFragProtein::min_post_force(int vflag)
 {
   post_force(vflag);
 }
 
-void FixFragMLP::post_force(int vflag)
+void FixFragProtein::post_force(int vflag)
 {
   mlp_energy = 0.0;
   pair_energy = 0.0;
@@ -90,7 +90,7 @@ void FixFragMLP::post_force(int vflag)
       return (it != unique_mols.end() && *it == mid) ? std::distance(unique_mols.begin(), it) : -1;
     };
 
-    std::vector<LocalResidueInfo> local_res_list(res_count);
+    std::vector<LocalAminoInfo> local_res_list(res_count);
 
     // local原子不重复，直接原子抢占
 #pragma omp parallel
@@ -112,7 +112,7 @@ void FixFragMLP::post_force(int vflag)
           last_idx = res_idx;
         }
 
-        LocalResidueInfo &local = local_res_list[res_idx];
+        LocalAminoInfo &local = local_res_list[res_idx];
 
         // nlocal 绝对唯一，Relaxed 序足矣
         int pos = __atomic_fetch_add(&local.count, 1, __ATOMIC_RELAXED);
@@ -121,8 +121,7 @@ void FixFragMLP::post_force(int vflag)
           local.atom_tags[pos] = tag[i];
         } else {
           error->one(FLERR,
-                     "RANK " + std::to_string(comm->me) + ": add atom to residue " +
-                         std::to_string(mid) + " atom count overflows.");
+                     " add atom to residue " + std::to_string(mid) + " atom count overflows.");
         }
       }
     }
@@ -147,7 +146,7 @@ void FixFragMLP::post_force(int vflag)
         }
         if (res_idx == -1) continue;
 
-        LocalResidueInfo &local = local_res_list[res_idx];
+        LocalAminoInfo &local = local_res_list[res_idx];
 
         bool already_in = false;
         for (int j = 0; j < MAX_RES_ATOMS; ++j) {
@@ -172,11 +171,11 @@ void FixFragMLP::post_force(int vflag)
 
 #pragma omp parallel for schedule(dynamic)
     for (int i = 0; i < res_count; ++i) {
-      LocalResidueInfo &local = local_res_list[i];
+      LocalAminoInfo &local = local_res_list[i];
       tagint mol_id = molecule[local.atoms[0]];
 
       int res_in_unit = (mol_id - 1) % center_residue_offset + 1;    // 1-based
-      ResidueInfo &info = residue_info[res_in_unit - 1];
+      AminoInfo &info = residue_info[res_in_unit - 1];
 
       local.amino_type = info.amino_type;
       local.is_chain_begin = info.is_chain_begin;
@@ -189,20 +188,21 @@ void FixFragMLP::post_force(int vflag)
         tagint global_id = tag[local_id];
         int id_in_unit = (global_id - 1) % center_atom_offset + 1;
 
-        if (id_in_unit == info.ca_idx)
+        if (id_in_unit == info.ca_idx) {
           local.ca_idx = local_id;
-        else if (id_in_unit == info.n_idx)
+        } else if (id_in_unit == info.n_idx) {
           local.n_idx = local_id;
-        else if (id_in_unit == info.c_idx)
+        } else if (id_in_unit == info.c_idx) {
           local.c_idx = local_id;
-        else if (id_in_unit == info.o_idx)
+        } else if (id_in_unit == info.o_idx) {
           local.o_idx = local_id;
-        else if (id_in_unit == info.linker_n)
+        } else if (id_in_unit == info.linker_n) {
           local.linker_n = local_id;
-        else if (id_in_unit == info.linker_ca1)
+        } else if (id_in_unit == info.linker_ca1) {
           local.linker_ca1 = local_id;
-        else if (id_in_unit == info.linker_ca2)
+        } else if (id_in_unit == info.linker_ca2) {
           local.linker_ca2 = local_id;
+        }
       }
     }
 
@@ -222,12 +222,12 @@ void FixFragMLP::post_force(int vflag)
       int res_offset_post = get_res_idx(r_center + 1);
       if (res_offset == -1 || res_offset_prev == -1 || res_offset_post == -1) continue;
 
-      LocalResidueInfo &res_main = local_res_list[res_offset];
-      LocalResidueInfo &res_prev = local_res_list[res_offset_prev];
-      LocalResidueInfo &res_post = local_res_list[res_offset_post];
-      const ResidueInfo &info_main = residue_info[res_in_unit - 1];
-      const ResidueInfo &info_prev = residue_info[res_in_unit - 2];
-      const ResidueInfo &info_post = residue_info[res_in_unit];
+      LocalAminoInfo &res_main = local_res_list[res_offset];
+      LocalAminoInfo &res_prev = local_res_list[res_offset_prev];
+      LocalAminoInfo &res_post = local_res_list[res_offset_post];
+      const AminoInfo &info_main = residue_info[res_in_unit - 1];
+      const AminoInfo &info_prev = residue_info[res_in_unit - 2];
+      const AminoInfo &info_post = residue_info[res_in_unit];
       check_local_residue(res_main, info_main);
       check_local_residue(res_prev, info_prev);
       check_local_residue(res_post, info_post);
@@ -274,17 +274,24 @@ void FixFragMLP::post_force(int vflag)
       int center_ca = res_main.ca_idx;
       build_basic_input(peptide_input, peptide_indice, res_main.amino_type, center_ca, type, x);
       if (!res_prev.is_chain_begin) {
-        add_h_to_input(peptide_input, center_ca, res_prev.ca_idx, res_prev.n_idx, CHLength, x);
-        add_h_to_input(peptide_input, center_ca, res_prev.ca_idx, res_prev.linker_ca1, CHLength, x);
-        add_h_to_input(peptide_input, center_ca, res_prev.ca_idx, res_prev.linker_ca2, CHLength, x);
+        add_h_to_input(peptide_input, center_ca, res_prev.ca_idx, res_prev.n_idx,
+                       FixFragProteinStruc::CHLength, x);
+        add_h_to_input(peptide_input, center_ca, res_prev.ca_idx, res_prev.linker_ca1,
+                       FixFragProteinStruc::CHLength, x);
+        add_h_to_input(peptide_input, center_ca, res_prev.ca_idx, res_prev.linker_ca2,
+                       FixFragProteinStruc::CHLength, x);
       }
       if (!res_post.is_chain_end) {
         if (!info_post.has_H) {
-          add_h_to_input(peptide_input, center_ca, res_post.n_idx, res_post.linker_n, NHLength, x);
+          add_h_to_input(peptide_input, center_ca, res_post.n_idx, res_post.linker_n,
+                         FixFragProteinStruc::NHLength, x);
         }
-        add_h_to_input(peptide_input, center_ca, res_post.ca_idx, res_post.c_idx, CHLength, x);
-        add_h_to_input(peptide_input, center_ca, res_post.ca_idx, res_post.linker_ca1, CHLength, x);
-        add_h_to_input(peptide_input, center_ca, res_post.ca_idx, res_post.linker_ca2, CHLength, x);
+        add_h_to_input(peptide_input, center_ca, res_post.ca_idx, res_post.c_idx,
+                       FixFragProteinStruc::CHLength, x);
+        add_h_to_input(peptide_input, center_ca, res_post.ca_idx, res_post.linker_ca1,
+                       FixFragProteinStruc::CHLength, x);
+        add_h_to_input(peptide_input, center_ca, res_post.ca_idx, res_post.linker_ca2,
+                       FixFragProteinStruc::CHLength, x);
       }
 
       // dump_model_input_xyz("./debug/pep-" + std::to_string(r_center) + ".xyz", peptide_input);
@@ -309,15 +316,22 @@ void FixFragMLP::post_force(int vflag)
 
       build_basic_input(acenme_input, acenme_indice, static_cast<int>(Amino::ACE_NME), center_ca,
                         type, x);
-      add_h_to_input(acenme_input, center_ca, res_main.ca_idx, res_main.n_idx, CHLength, x);
-      add_h_to_input(acenme_input, center_ca, res_main.ca_idx, res_main.linker_ca1, CHLength, x);
-      add_h_to_input(acenme_input, center_ca, res_main.ca_idx, res_main.linker_ca2, CHLength, x);
+      add_h_to_input(acenme_input, center_ca, res_main.ca_idx, res_main.n_idx,
+                     FixFragProteinStruc::CHLength, x);
+      add_h_to_input(acenme_input, center_ca, res_main.ca_idx, res_main.linker_ca1,
+                     FixFragProteinStruc::CHLength, x);
+      add_h_to_input(acenme_input, center_ca, res_main.ca_idx, res_main.linker_ca2,
+                     FixFragProteinStruc::CHLength, x);
       if (!info_post.has_H) {
-        add_h_to_input(acenme_input, center_ca, res_post.n_idx, res_post.linker_n, NHLength, x);
+        add_h_to_input(acenme_input, center_ca, res_post.n_idx, res_post.linker_n,
+                       FixFragProteinStruc::NHLength, x);
       }
-      add_h_to_input(acenme_input, center_ca, res_post.ca_idx, res_post.c_idx, CHLength, x);
-      add_h_to_input(acenme_input, center_ca, res_post.ca_idx, res_post.linker_ca1, CHLength, x);
-      add_h_to_input(acenme_input, center_ca, res_post.ca_idx, res_post.linker_ca2, CHLength, x);
+      add_h_to_input(acenme_input, center_ca, res_post.ca_idx, res_post.c_idx,
+                     FixFragProteinStruc::CHLength, x);
+      add_h_to_input(acenme_input, center_ca, res_post.ca_idx, res_post.linker_ca1,
+                     FixFragProteinStruc::CHLength, x);
+      add_h_to_input(acenme_input, center_ca, res_post.ca_idx, res_post.linker_ca2,
+                     FixFragProteinStruc::CHLength, x);
 
       // dump_model_input_xyz("./debug/an-" + std::to_string(r_center) + ".xyz", acenme_input);
     }
@@ -485,16 +499,16 @@ sync_point:
   }
 }
 
-bool FixFragMLP::is_CA(int i, int r_unit, tagint *tag)
+bool FixFragProtein::is_CA(int i, int r_unit, tagint *tag)
 {
-  const ResidueInfo &info = residue_info[r_unit - 1];
+  const AminoInfo &info = residue_info[r_unit - 1];
   tagint id_global = tag[i];
   tagint id_unit = (id_global - 1) % center_atom_offset + 1;
   if (id_unit == info.ca_idx) return true;
   return false;
 }
 
-void FixFragMLP::check_local_residue(LocalResidueInfo &res, const ResidueInfo &info)
+void FixFragProtein::check_local_residue(LocalAminoInfo &res, const AminoInfo &info)
 {
   for (auto [expected, current, text] :
        {std::make_tuple(info.ca_idx, res.ca_idx, "CA"), std::make_tuple(info.n_idx, res.n_idx, "N"),
@@ -506,8 +520,7 @@ void FixFragMLP::check_local_residue(LocalResidueInfo &res, const ResidueInfo &i
     if (expected != -1 && current == -1) {
       tagint mol_id = atom->molecule[res.atoms[0]];
       error->one(FLERR,
-                 "RANK " + std::to_string(comm->me) + ": final check residue " +
-                     std::to_string(mol_id) + " has main chain " + text +
+                 " final check residue " + std::to_string(mol_id) + " has main chain " + text +
                      " not found, expected residue type: " + std::to_string(info.amino_type) +
                      ", actual: " + std::to_string(res.amino_type));
     }
@@ -516,14 +529,13 @@ void FixFragMLP::check_local_residue(LocalResidueInfo &res, const ResidueInfo &i
   if (res.count != info.count) {
     tagint mol_id = atom->molecule[res.atoms[0]];
     error->one(FLERR,
-               "RANK " + std::to_string(comm->me) + ": final check residue " +
-                   std::to_string(mol_id) + " atom count mismatch, hope: " +
+               " final check residue " + std::to_string(mol_id) + " atom count mismatch, hope: " +
                    std::to_string(info.count) + ", current: " + std::to_string(res.count));
   }
 }
 
-void FixFragMLP::build_basic_input(ModelInput &input, const std::vector<int> &atom_indices,
-                                   int amino_type, int anchor_idx, int *type, double **x)
+void FixFragProtein::build_basic_input(ModelInput &input, const std::vector<int> &atom_indices,
+                                       int amino_type, int anchor_idx, int *type, double **x)
 {
   input.amino_type = amino_type;
   input.n = atom_indices.size();
@@ -555,8 +567,8 @@ void FixFragMLP::build_basic_input(ModelInput &input, const std::vector<int> &at
   }
 }
 
-void FixFragMLP::add_h_to_input(ModelInput &input, int anchor_idx, int base_idx, int link_idx,
-                                double bond_length, double **x)
+void FixFragProtein::add_h_to_input(ModelInput &input, int anchor_idx, int base_idx, int link_idx,
+                                    double bond_length, double **x)
 {
   double *x_anchor = x[anchor_idx];
 
@@ -582,7 +594,7 @@ void FixFragMLP::add_h_to_input(ModelInput &input, int anchor_idx, int base_idx,
   dr_base[2] = x[base_idx][2] - x[anchor_idx][2];
   domain->minimum_image(FLERR, dr_base[0], dr_base[1], dr_base[2]);
 
-  input.species.push_back(MODEL_TYPE_H);
+  input.species.push_back(FixFragProteinStruc::MODEL_TYPE_H);
   input.positions.push_back(x_anchor[0] + dr_base[0] + unit_d[0] * bond_length);
   input.positions.push_back(x_anchor[1] + dr_base[1] + unit_d[1] * bond_length);
   input.positions.push_back(x_anchor[2] + dr_base[2] + unit_d[2] * bond_length);
@@ -590,7 +602,8 @@ void FixFragMLP::add_h_to_input(ModelInput &input, int anchor_idx, int base_idx,
   input.n++;
 }
 
-void FixFragMLP::dump_model_input_xyz(const std::string &filename, const ModelInput &input) const
+void FixFragProtein::dump_model_input_xyz(const std::string &filename,
+                                          const ModelInput &input) const
 {
   std::size_t n = input.species.size();
   if (input.positions.size() != 3 * n) {

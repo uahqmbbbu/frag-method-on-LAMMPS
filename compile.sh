@@ -30,7 +30,8 @@ cd $BUILD_DIR
 cmake ../cmake \
     -D LAMMPS_SIZES=bigbig \
     -D DOWNLOAD_PACKAGES=off \
-    -D PKG_FRAGMLP=on \
+    -D PKG_FRAGPROTEIN=on \
+    -D PKG_FRAGNUCLEIC=on \
     -D PKG_MANYBODY=yes \
     -D PKG_MOLECULE=on \
     -D PKG_RIGID=on \

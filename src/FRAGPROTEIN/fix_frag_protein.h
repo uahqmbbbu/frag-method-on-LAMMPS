@@ -12,11 +12,11 @@
 ------------------------------------------------------------------------- */
 
 #ifdef FIX_CLASS
-FixStyle(fragmlp, FixFragMLP);
+FixStyle(fragprotein, FixFragProtein);
 #else
 
-#ifndef LMP_FIX_FRAGMLP_H
-#define LMP_FIX_FRAGMLP_H
+#ifndef LMP_FIX_FRAG_PROTEIN_H
+#define LMP_FIX_FRAG_PROTEIN_H
 
 #include "fix_amino_struct.h"
 #include "fix_model_manager.h"
@@ -35,10 +35,10 @@ FixStyle(fragmlp, FixFragMLP);
 #include "mpi.h"
 
 namespace LAMMPS_NS {
-class FixFragMLP : public Fix {
+class FixFragProtein : public Fix {
  public:
-  FixFragMLP(class LAMMPS *, int, char **);
-  ~FixFragMLP();
+  FixFragProtein(class LAMMPS *, int, char **);
+  ~FixFragProtein();
 
   int setmask() override;
   void setup(int) override;
@@ -69,12 +69,12 @@ class FixFragMLP : public Fix {
   // 模型类型映射
   void init_type_map();
   std::vector<int> type_to_species;
-  int model_type_h = MODEL_TYPE_H;
-  int model_type_c = MODEL_TYPE_C;
-  int model_type_n = MODEL_TYPE_N;
-  int model_type_o = MODEL_TYPE_O;
-  int model_type_s = MODEL_TYPE_S;
-  int model_type_unknown = MODEL_TYPE_UNKNOWN;
+  int model_type_h = FixFragProteinStruc::MODEL_TYPE_H;
+  int model_type_c = FixFragProteinStruc::MODEL_TYPE_C;
+  int model_type_n = FixFragProteinStruc::MODEL_TYPE_N;
+  int model_type_o = FixFragProteinStruc::MODEL_TYPE_O;
+  int model_type_s = FixFragProteinStruc::MODEL_TYPE_S;
+  int model_type_unknown = FixFragProteinStruc::MODEL_TYPE_UNKNOWN;
 
   // lj/coul相关
   void init_lj_coul_ptr();
@@ -97,10 +97,10 @@ class FixFragMLP : public Fix {
   int center_atom_offset;
   int center_residue_offset;
   std::string info_file;
-  std::vector<ResidueInfo> residue_info;
+  std::vector<AminoInfo> residue_info;
 
   bool is_CA(int i, int r_unit, tagint *tag);
-  void check_local_residue(LocalResidueInfo &res, const ResidueInfo &info);
+  void check_local_residue(LocalAminoInfo &res, const AminoInfo &info);
 
   void build_basic_input(ModelInput &input, const std::vector<int> &atom_indices, int amino_type,
                          int anchor_idx, int *type, double **x);
@@ -112,14 +112,14 @@ class FixFragMLP : public Fix {
   std::vector<indice> indice_pool;
   std::vector<ModelInput> input_pool;
   std::vector<int> input_factor;
+  std::vector<ModelOutput> model_output;
 
   std::vector<double> frag_force_buff;
-  std::vector<ModelOutput> model_output;
   double mlp_energy;
   double pair_energy;
 };
 
-inline FixFragMLP::FixFragMLP(LAMMPS *lmp, int narg, char **arg) : Fix(lmp, narg, arg)
+inline FixFragProtein::FixFragProtein(LAMMPS *lmp, int narg, char **arg) : Fix(lmp, narg, arg)
 {
   mlp_manager = nullptr;
   model_inited_ = false;
@@ -134,12 +134,13 @@ inline FixFragMLP::FixFragMLP(LAMMPS *lmp, int narg, char **arg) : Fix(lmp, narg
   lj1 = lj2 = lj3 = lj4 = nullptr;
   offset = nullptr;
 
-  if (atom->molecular == 0) { error->all(FLERR, "fix fragmlp require molecular system"); }
+  if (atom->molecular == 0) { error->all(FLERR, "fix fragprotein require molecular system"); }
   if (narg != 11)
-    error->all(FLERR,
-               "Illegal fix fragmlp command. Expected 9 custom arguments, exp.: fix ID group-ID "
-               "fragmlp model-prefix model-precision center-atom-offset "
-               "center-residue offset info-file topo-matrix-size topo-matrix-file inference-mode");
+    error->all(
+        FLERR,
+        "Illegal fix fragprotein command. Expected 8 custom arguments, exp.: fix ID group-ID "
+        "fragprotein model-prefix model-precision center-atom-offset "
+        "center-residue-offset info-file topo-matrix-size topo-matrix-file inference-mode");
 
   int igroup = group->find(arg[1]);
   if (igroup == -1) error->all(FLERR, "Group ID does not exist.");
@@ -179,7 +180,7 @@ inline FixFragMLP::FixFragMLP(LAMMPS *lmp, int narg, char **arg) : Fix(lmp, narg
   comm_reverse = 3;          // 设置反向通信会传输3个力分量(x,y,z)
 }
 
-inline FixFragMLP::~FixFragMLP()
+inline FixFragProtein::~FixFragProtein()
 {
   delete topo_matrix;
   delete mlp_manager;
@@ -193,7 +194,7 @@ inline FixFragMLP::~FixFragMLP()
   offset = nullptr;
 }
 
-inline int FixFragMLP::setmask()
+inline int FixFragProtein::setmask()
 {
   int mask = 0;
   mask |= FixConst::POST_FORCE;
@@ -201,7 +202,7 @@ inline int FixFragMLP::setmask()
   return mask;
 }
 
-inline double FixFragMLP::compute_scalar()
+inline double FixFragProtein::compute_scalar()
 {
   double global_energy = 0.0;
   double local_energy = mlp_energy + pair_energy;
@@ -209,7 +210,7 @@ inline double FixFragMLP::compute_scalar()
   return global_energy;
 }
 
-inline int FixFragMLP::pack_reverse_comm(int n, int first, double *buf)
+inline int FixFragProtein::pack_reverse_comm(int n, int first, double *buf)
 {
   int m = 0;
   int last = first + n;
@@ -221,7 +222,7 @@ inline int FixFragMLP::pack_reverse_comm(int n, int first, double *buf)
   return m;
 }
 
-inline void FixFragMLP::unpack_reverse_comm(int n, int *list, double *buf)
+inline void FixFragProtein::unpack_reverse_comm(int n, int *list, double *buf)
 {
   int m = 0;
   for (int i = 0; i < n; i++) {
@@ -232,7 +233,7 @@ inline void FixFragMLP::unpack_reverse_comm(int n, int *list, double *buf)
   }
 }
 
-inline void FixFragMLP::init()
+inline void FixFragProtein::init()
 {
   read_info_file(info_file);
   init_type_map();
@@ -240,7 +241,7 @@ inline void FixFragMLP::init()
 
   if (model_inited_) {
     if (comm->me == 0) {
-      utils::logmesg(lmp, "FixFragMLP: Models already loaded, skipping init model.\n");
+      utils::logmesg(lmp, "FixFragProtein: Models already loaded, skipping init model.\n");
     }
   } else {
     if (infer_mode == "task") {
@@ -252,7 +253,7 @@ inline void FixFragMLP::init()
   }
 }
 
-inline void FixFragMLP::read_info_file(const std::string &filename)
+inline void FixFragProtein::read_info_file(const std::string &filename)
 {
   residue_info.clear();
 
@@ -263,7 +264,7 @@ inline void FixFragMLP::read_info_file(const std::string &filename)
   while (std::getline(infile, line)) {
     if (line.empty() || line[0] == '#') continue;    // 跳过注释行
     std::istringstream iss(line);
-    ResidueInfo res;
+    AminoInfo res;
     if (!(iss >> res.amino_type >> res.is_chain_begin >> res.is_chain_end >> res.has_H >>
           res.has_HA >> res.count >> res.ca_idx >> res.n_idx >> res.c_idx >> res.o_idx >>
           res.linker_n >> res.linker_ca1 >> res.linker_ca2)) {
@@ -273,7 +274,7 @@ inline void FixFragMLP::read_info_file(const std::string &filename)
   }
 }
 
-inline void FixFragMLP::init_type_map()
+inline void FixFragProtein::init_type_map()
 {
   type_to_species.resize(atom->ntypes + 1, model_type_unknown);
   for (int i = 1; i <= atom->ntypes; i++) {
@@ -293,7 +294,7 @@ inline void FixFragMLP::init_type_map()
   }
 }
 
-inline void FixFragMLP::init_lj_coul_ptr()
+inline void FixFragProtein::init_lj_coul_ptr()
 {
   Pair *external_pair = force->pair;
 
@@ -322,11 +323,11 @@ inline void FixFragMLP::init_lj_coul_ptr()
     this->lj4 = pair_ptr->lj4;
     this->offset = pair_ptr->offset;
   } else {
-    error->all(FLERR, "FixFragMLP: Current pair style is not supported.");
+    error->all(FLERR, "FixFragProtein: Current pair style is not supported.");
   }
 }
 
-inline int FixFragMLP::get_local_rank(MPI_Comm world_comm)
+inline int FixFragProtein::get_local_rank(MPI_Comm world_comm)
 {
   MPI_Comm local_comm;
   // 根据共享内存分配通信器，这会自动将同一个节点内的进程划分为一组
@@ -338,21 +339,22 @@ inline int FixFragMLP::get_local_rank(MPI_Comm world_comm)
   return local_rank;
 }
 
-inline void FixFragMLP::init_task_manager()
+inline void FixFragProtein::init_task_manager()
 {
   try {
     torch::ScalarType dtype = (model_precision == "fp32") ? torch::kFloat32 : torch::kFloat64;
     mlp_manager = new TaskManager(model_prefix, dtype);
 
     if (comm->me == 0) {
-      utils::logmesg(lmp, "FixFragMLP initialize models on all processes success.\n");
+      utils::logmesg(lmp, "FixFragProtein initialize models on all processes success.\n");
     }
   } catch (std::exception &e) {
-    error->one(FLERR, fmt::format("FixFragMLP: Runtime error during init: {}", e.what()).c_str());
+    error->one(FLERR,
+               fmt::format("FixFragProtein: Runtime error during init: {}", e.what()).c_str());
   }
 }
 
-inline void FixFragMLP::init_model_manager()
+inline void FixFragProtein::init_model_manager()
 {
   try {
     int device_id = -1;
@@ -375,10 +377,11 @@ inline void FixFragMLP::init_model_manager()
       mlp_manager = new ModelManager(device_id, model_prefix, dtype);
     }
 
-    utils::logmesg(lmp,
-                   fmt::format("RANK {}: FixFragMLP initialize models here success.\n", comm->me));
+    utils::logmesg(
+        lmp, fmt::format("RANK {}: FixFragProtein initialize models here success.\n", comm->me));
   } catch (std::exception &e) {
-    error->one(FLERR, fmt::format("FixFragMLP: Runtime error during init: {}", e.what()).c_str());
+    error->one(FLERR,
+               fmt::format("FixFragProtein: Runtime error during init: {}", e.what()).c_str());
   }
 }
 }    // namespace LAMMPS_NS
