@@ -1,7 +1,9 @@
 README
 LICENSE
+COMMIT_MSG
 .cache/*
 .vscode/*
+build/*
 etc/*
 fortran/*
 lib/*

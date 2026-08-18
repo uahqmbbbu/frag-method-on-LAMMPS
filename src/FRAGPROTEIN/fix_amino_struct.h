@@ -88,7 +88,7 @@ const std::array<int, static_cast<std::size_t>(Amino::COUNT)> FIXED_ATOM_COUNTS 
 
 const int MAX_TYPE_ATOM = *std::max_element(FIXED_ATOM_COUNTS.begin(), FIXED_ATOM_COUNTS.end());
 
-constexpr int MAX_RES_ATOMS = 40;
+constexpr int MAX_PROTEIN_RES_ATOMS = 40;
 
 struct alignas(64) LocalAminoInfo {
   int amino_type = 0;
@@ -104,13 +104,13 @@ struct alignas(64) LocalAminoInfo {
   int linker_n = -1;
   int linker_ca1 = -1;
   int linker_ca2 = -1;
-  int atoms[MAX_RES_ATOMS];
-  LAMMPS_NS::tagint atom_tags[MAX_RES_ATOMS];
+  int atoms[MAX_PROTEIN_RES_ATOMS];
+  LAMMPS_NS::tagint atom_tags[MAX_PROTEIN_RES_ATOMS];
 
   LocalAminoInfo()
   {
-    std::fill(atoms, atoms + MAX_RES_ATOMS, -1);
-    std::fill(atom_tags, atom_tags + MAX_RES_ATOMS, 0);
+    std::fill(atoms, atoms + MAX_PROTEIN_RES_ATOMS, -1);
+    std::fill(atom_tags, atom_tags + MAX_PROTEIN_RES_ATOMS, 0);
   }
 };
 

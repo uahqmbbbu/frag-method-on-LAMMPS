@@ -13,6 +13,10 @@
 
 #include "fix_frag_nucleic.h"
 
+#include "domain.h"
+
+#include <cmath>
+
 using namespace LAMMPS_NS;
 
 void FixFragNucleic::setup(int vflag)
@@ -107,7 +111,7 @@ void FixFragNucleic::post_force(int vflag)
 
         // nlocal 绝对唯一，Relaxed 序足矣
         int pos = __atomic_fetch_add(&local.count, 1, __ATOMIC_RELAXED);
-        if (pos < MAX_RES_ATOMS) {
+        if (pos < MAX_NUCLEIC_RES_ATOMS) {
           local.atoms[pos] = i;
           local.atom_tags[pos] = tag[i];
         } else {
@@ -140,7 +144,7 @@ void FixFragNucleic::post_force(int vflag)
         LocalNucleicInfo &local = local_res_list[res_idx];
 
         bool already_in = false;
-        for (int j = 0; j < MAX_RES_ATOMS; ++j) {
+        for (int j = 0; j < MAX_NUCLEIC_RES_ATOMS; ++j) {
           tagint val = __atomic_load_n(&local.atom_tags[j], __ATOMIC_RELAXED);
           if (val == tid) { break; }
 
@@ -306,4 +310,63 @@ void FixFragNucleic::check_local_residue_post(LocalNucleicInfo &res, const Nucle
                " check post residue " + std::to_string(mol_id) +
                    " need OP3(O3' in the previous residue) but not found.");
   }
+}
+
+void FixFragNucleic::build_basic_input(MACEInput &input, const std::vector<int> &atom_indices,
+                                       int anchor_idx, int *type, double **x)
+{
+  input.n = atom_indices.size();
+  input.species.clear();
+  input.positions.clear();
+  input.species.reserve(atom_indices.size());
+  input.positions.reserve(atom_indices.size() * 3);
+
+  double *x_anchor = x[anchor_idx];
+
+  for (int idx : atom_indices) {
+    input.species.push_back(type_to_species[type[idx]]);
+
+    double dx = x[idx][0] - x_anchor[0];
+    double dy = x[idx][1] - x_anchor[1];
+    double dz = x[idx][2] - x_anchor[2];
+
+    domain->minimum_image(FLERR, dx, dy, dz);
+
+    input.positions.push_back(x_anchor[0] + dx);
+    input.positions.push_back(x_anchor[1] + dy);
+    input.positions.push_back(x_anchor[2] + dz);
+  }
+}
+
+void FixFragNucleic::add_h_to_input(MACEInput &input, int anchor_idx, int base_idx, int link_idx,
+                                    double bond_length, double **x)
+{
+  double *x_anchor = x[anchor_idx];
+
+  double d[3];
+  d[0] = x[link_idx][0] - x[base_idx][0];
+  d[1] = x[link_idx][1] - x[base_idx][1];
+  d[2] = x[link_idx][2] - x[base_idx][2];
+  domain->minimum_image(FLERR, d[0], d[1], d[2]);
+
+  double dist = sqrt(d[0] * d[0] + d[1] * d[1] + d[2] * d[2]);
+  double unit_d[3] = {0, 0, 0};
+  if (dist > 1e-8) {
+    unit_d[0] = d[0] / dist;
+    unit_d[1] = d[1] / dist;
+    unit_d[2] = d[2] / dist;
+  }
+
+  double dr_base[3];
+  dr_base[0] = x[base_idx][0] - x[anchor_idx][0];
+  dr_base[1] = x[base_idx][1] - x[anchor_idx][1];
+  dr_base[2] = x[base_idx][2] - x[anchor_idx][2];
+  domain->minimum_image(FLERR, dr_base[0], dr_base[1], dr_base[2]);
+
+  input.species.push_back(FixFragNucleicStruc::MODEL_TYPE_H);
+  input.positions.push_back(x_anchor[0] + dr_base[0] + unit_d[0] * bond_length);
+  input.positions.push_back(x_anchor[1] + dr_base[1] + unit_d[1] * bond_length);
+  input.positions.push_back(x_anchor[2] + dr_base[2] + unit_d[2] * bond_length);
+
+  input.n++;
 }

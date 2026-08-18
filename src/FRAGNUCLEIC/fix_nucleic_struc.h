@@ -5,6 +5,7 @@
 #include "lmptype.h"
 
 #include <algorithm>
+#include <vector>
 
 namespace FixFragNucleicStruc {
 constexpr double CHLength = 1.09;
@@ -20,7 +21,7 @@ constexpr int MODEL_TYPE_S = 16;
 constexpr int MODEL_TYPE_UNKNOWN = -1;
 }    // namespace FixFragNucleicStruc
 
-constexpr int MAX_RES_ATOMS = 50;
+constexpr int MAX_NUCLEIC_RES_ATOMS = 50;
 
 struct alignas(64) LocalNucleicInfo {
   bool is_chain_begin = false;
@@ -29,13 +30,13 @@ struct alignas(64) LocalNucleicInfo {
   int c5_idx = -1;
   int c3c_idx = -1;
   int op3_idx = -1;
-  int atoms[MAX_RES_ATOMS];
-  LAMMPS_NS::tagint atom_tags[MAX_RES_ATOMS];
+  int atoms[MAX_NUCLEIC_RES_ATOMS];
+  LAMMPS_NS::tagint atom_tags[MAX_NUCLEIC_RES_ATOMS];
 
   LocalNucleicInfo()
   {
-    std::fill(atoms, atoms + MAX_RES_ATOMS, -1);
-    std::fill(atom_tags, atom_tags + MAX_RES_ATOMS, 0);
+    std::fill(atoms, atoms + MAX_NUCLEIC_RES_ATOMS, -1);
+    std::fill(atom_tags, atom_tags + MAX_NUCLEIC_RES_ATOMS, 0);
   }
 };
 
@@ -45,6 +46,10 @@ struct NucleicInfo {
   int c5_idx, c3c_idx, op3_idx;
 };
 
-struct MACEInput {};
+struct MACEInput {
+  int n = 0;
+  std::vector<int> species;
+  std::vector<double> positions;
+};
 
 #endif

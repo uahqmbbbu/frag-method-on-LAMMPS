@@ -116,7 +116,7 @@ void FixFragProtein::post_force(int vflag)
 
         // nlocal 绝对唯一，Relaxed 序足矣
         int pos = __atomic_fetch_add(&local.count, 1, __ATOMIC_RELAXED);
-        if (pos < MAX_RES_ATOMS) {
+        if (pos < MAX_PROTEIN_RES_ATOMS) {
           local.atoms[pos] = i;
           local.atom_tags[pos] = tag[i];
         } else {
@@ -149,7 +149,7 @@ void FixFragProtein::post_force(int vflag)
         LocalAminoInfo &local = local_res_list[res_idx];
 
         bool already_in = false;
-        for (int j = 0; j < MAX_RES_ATOMS; ++j) {
+        for (int j = 0; j < MAX_PROTEIN_RES_ATOMS; ++j) {
           tagint val = __atomic_load_n(&local.atom_tags[j], __ATOMIC_RELAXED);
           if (val == tid) { break; }
 
