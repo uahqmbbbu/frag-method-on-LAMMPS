@@ -1,0 +1,15 @@
+export CUDA_HOME=/home/public/cuda-12.1
+export CUDA_HOME=/public/software/compiler/cuda-12.1
+export CUDA_HOME=/home/jinfeng/soft/cuda-12.1
+
+export TORCH_HOME=$CONDA_PREFIX/lib/python3.10/site-packages/torch
+export TORCH_HOME=/home/public/soft/libtorch-cxx11-2.4.1-cu121/
+
+export MPI_HOME=/usr
+export MPI_HOME=/home/public/soft/openmpi-4.1.7
+
+export CC=$CONDA_PREFIX/bin/x86_64-conda-linux-gnu-gcc
+export CC=gcc
+
+export CXX=$CONDA_PREFIX/bin/x86_64-conda-linux-gnu-g++
+export CXX=g++
