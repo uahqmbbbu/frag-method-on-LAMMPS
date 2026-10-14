@@ -438,13 +438,13 @@ void FixFragProtein::post_force(int vflag)
             evdwl = forcelj = 0.0;
           }
 
-          if (rsq < pair_cut_coulsq) {
+          if (rsq > pair_cut_coulsq && cut_outside_zero) {
+            ecoul = forcecoul = 0.0;
+          } else {
             double r = std::sqrt(rsq);
             double qq_prod = qtmp * q[j];
             ecoul = qqrd2e * qq_prod / r;
             forcecoul = ecoul;
-          } else {
-            ecoul = forcecoul = 0.0;
           }
 
           auto sp = get_special_factor(i, j, my_special_lj, my_special_coul);

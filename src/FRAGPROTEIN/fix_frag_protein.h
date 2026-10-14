@@ -84,6 +84,7 @@ class FixFragProtein : public Fix {
   TopoMatrix *topo_matrix;
 
   bool coul_matrix;
+  bool cut_outside_zero;
   double cut_coul_global, cut_coulsq_global;
   double **cut_coul, **cut_coulsq;
   double **cut_lj, **cut_ljsq;
@@ -127,6 +128,7 @@ inline FixFragProtein::FixFragProtein(LAMMPS *lmp, int narg, char **arg) : Fix(l
   topo_matrix = nullptr;
 
   coul_matrix = false;
+  coul_outside_zero = false;
   cut_coul_global = 0;
   cut_coulsq_global = 0;
   cut_coul = cut_coulsq = nullptr;
@@ -300,6 +302,7 @@ inline void FixFragProtein::init_lj_coul_ptr()
 
   if (auto *ptr = dynamic_cast<PairLJCutCoulLong *>(external_pair)) {
     coul_matrix = false;
+    this->cut_outside_zero = false;
     ProxyPairLJCutCoulLong *pair_ptr = static_cast<ProxyPairLJCutCoulLong *>(ptr);
     this->cut_lj = pair_ptr->cut_lj;
     this->cut_ljsq = pair_ptr->cut_ljsq;
@@ -312,6 +315,7 @@ inline void FixFragProtein::init_lj_coul_ptr()
     this->offset = pair_ptr->offset;
   } else if (auto *ptr = dynamic_cast<PairLJCutCoulCut *>(external_pair)) {
     coul_matrix = true;
+    this->cut_outside_zero = true;
     ProxyPairLJCutCoulCut *pair_ptr = static_cast<ProxyPairLJCutCoulCut *>(ptr);
     this->cut_lj = pair_ptr->cut_lj;
     this->cut_ljsq = pair_ptr->cut_ljsq;
