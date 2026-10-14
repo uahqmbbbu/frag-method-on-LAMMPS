@@ -438,7 +438,7 @@ void FixFragProtein::post_force(int vflag)
             evdwl = forcelj = 0.0;
           }
 
-          if (rsq > pair_cut_coulsq && cut_outside_zero) {
+          if (rsq > pair_cut_coulsq && coul_outcut_zero) {
             ecoul = forcecoul = 0.0;
           } else {
             double r = std::sqrt(rsq);
